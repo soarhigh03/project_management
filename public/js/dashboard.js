@@ -4,7 +4,7 @@ const $ = (q, root = document) => root.querySelector(q);
 const $$ = (q, root = document) => [...root.querySelectorAll(q)];
 const esc = TT.esc;
 const API = '/api/dashboard?project=patz';
-const LABELS = { patz: 'PATZ', room42: 'room42', mandudang: 'mandudang', all: 'ALL' };
+const LABELS = { patz: 'PATZ', room42: 'room42', mandudang: 'mandudang' };
 const HEADINGS = { tasks: 'RnR', schedules: 'UPCOMING SCHEDULE', expenses: 'BUDGET MANAGEMENT', accounts: 'ACCOUNT INFORMATION', notes: 'MEETING NOTES' };
 const money = value => `${Number(value || 0).toLocaleString('ko-KR')}원`;
 const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
@@ -13,10 +13,8 @@ const dayName = d => days[dateObj(d).getDay()] || '';
 const shortDate = d => d ? d.slice(5).replace('-', '.') : '';
 const noteDate = d => `${d.replaceAll('-', '').slice(2)} (${dayName(d)})`;
 let data = { tasks: [], schedules: [], expenses: [], accounts: [], notes: [], budget: { remaining: 2000000 } };
-let scope = new URLSearchParams(location.search).get('view') || 'patz';
-if (!(scope in LABELS)) scope = 'patz';
 let revision = '', accountRevision = '', refreshing = false, noteController = null, routeGeneration = 0, dragging = false;
-const filters = Object.fromEntries(['projectFilter', 'assigneeFilter', 'statusFilter'].map(id => [id, createFilterChip(document.getElementById(id))]));
+for (const id of ['projectFilter', 'assigneeFilter', 'statusFilter']) createFilterChip(document.getElementById(id));
 TT.me = () => localStorage.getItem('tt_me:patz') || 'undefined';
 
 function showError(e) { TT.toast(e.message || '다시 시도해 주세요.', true); }
@@ -35,15 +33,13 @@ function filteredTasks() {
   return data.tasks.filter(t => (project === 'all' || t.project === project) && (assignee === 'all' || t.assignee === assignee) && (status === 'all' || t.status === status));
 }
 function scheduleLabel(item) {
-  if (scope !== 'all') return esc(item.title);
   const [, start, ending] = item.title.match(/^([\s\S]*?)(\S{1,16})$/) || ['', '', item.title];
   return `${esc(start)}<span class="schedule-ending">${esc(ending)}<sup class="schedule-project">${LABELS[item.project]}</sup></span>`;
 }
 function renderSchedules() {
   if (!revision) return;
   const groups = new Map();
-  const schedules = data.schedules.filter(s => scope === 'all' || s.project === scope);
-  for (const item of schedules) { if (!groups.has(item.date)) groups.set(item.date, []); groups.get(item.date).push(item); }
+  for (const item of data.schedules) { if (!groups.has(item.date)) groups.set(item.date, []); groups.get(item.date).push(item); }
   setHTML('schedules', [...groups].map(([date, items]) => `<div class="schedule-row row-rule"><div class="date-lockup" title="${esc(date)}"><span class="date-number">${date.slice(8)}</span><span class="date-day">${dayName(date)}</span></div><div class="schedule-items">${items.map(s => `<button class="schedule-item ${s.important ? 'important' : ''}" data-edit="schedules" data-id="${s.id}" aria-label="${esc(s.important ? '중요 일정: ' : '')}${esc(s.title)} 수정">${scheduleLabel(s)}<span class="edit-mark" aria-hidden="true">↗</span></button>`).join('')}</div></div>`).join('') || empty('등록된 일정이 없습니다.', 'schedules'));
 }
 function handleMarkup(taskId, subtaskId = '') { return `<button class="drag-handle" data-drag="${taskId}" ${subtaskId ? `data-subtask="${subtaskId}"` : ''} aria-label="순서 이동. Alt와 위 또는 아래 방향키로도 이동할 수 있습니다." title="드래그해서 순서 이동 · Alt + ↑/↓"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="12" cy="5" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="12" cy="19" r="1.7"/></svg></button>`; }
@@ -87,14 +83,6 @@ async function refresh(force = false) {
     if (e.status === 401) location.href = '/';
   } finally { refreshing = false; }
 }
-function chooseProject(project, push = true) {
-  scope = project;
-  $$('.project-nav button').forEach(b => { const active = b.dataset.project === project; b.classList.toggle('active', active); b.setAttribute('aria-pressed', active); });
-  $('#projectFilter').value = project;
-  filters.projectFilter.sync();
-  if (push) history.replaceState({}, '', `/p/patz/dashboard?view=${project}`);
-  renderSchedules(); renderTasks();
-}
 async function mutate(method, body) { const result = await TT.api(method, API, body); await refresh(true); return result; }
 function options(values, selected) { return values.map(v => { const [value,label] = Array.isArray(v) ? v : [v,v]; return `<option value="${esc(value)}" ${value === selected ? 'selected' : ''}>${esc(label)}</option>`; }).join(''); }
 function inputField(name, label, value = '', type = 'text', extra = '', full = false) { return `<label class="field ${full ? 'full' : ''}"><span>${label}</span><input name="${name}" type="${type}" value="${esc(value)}" ${extra}></label>`; }
@@ -115,12 +103,12 @@ async function openForm(type, record = null, focus = 'title') {
   let fields = '';
   if (type === 'tasks') {
     fields = inputField('title','항목',item.title,'text','required maxlength="300"',true)
-      + inputField('due','마감일',item.due,'date') + selectField('project','프로젝트',projectOptions,item.project || (scope === 'all' ? 'patz' : scope))
+      + inputField('due','마감일',item.due,'date') + selectField('project','프로젝트',projectOptions,item.project || 'patz')
       + selectField('assignee','담당자',memberOptions,item.assignee || TT.me()) + selectField('status','상태',['not finished','finished'],item.status || 'not finished')
       + `<div class="field full"><span>세부 할 일</span><div class="subtask-fields">${(item.subtasks || []).map(subtaskField).join('')}</div><button type="button" class="subtask-add">+ 세부 할 일 추가</button></div>`;
   } else if (type === 'schedules') {
     fields = inputField('title','일정',item.title,'text','required maxlength="300"',true) + inputField('date','날짜',item.date || TT.todayStr(),'date','required')
-      + selectField('project','프로젝트',projectOptions,item.project || (scope === 'all' ? 'patz' : scope))
+      + selectField('project','프로젝트',projectOptions,item.project || 'patz')
       + `<label class="form-check"><input type="checkbox" name="important" ${item.important ? 'checked' : ''}>중요 일정 · 빨간색 표시</label>`;
   } else if (type === 'expenses') {
     fields = inputField('title','항목',item.title,'text','required maxlength="300"',true) + inputField('quantity','수량(건수)',item.quantity || 1,'number','required min="1" max="100000" step="1"')
@@ -263,7 +251,6 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-retry-load]')) { refresh(true); return; }
   const add=e.target.closest('[data-add]');if(add){openForm(add.dataset.add);return;}
   const edit=e.target.closest('[data-edit]');if(edit){openForm(edit.dataset.edit,data[edit.dataset.edit].find(x=>x.id===edit.dataset.id));return;}
-  const nav=e.target.closest('[data-project]');if(nav){chooseProject(nav.dataset.project);return;}
   const open=e.target.closest('[data-note-open]');if(open){openNote(open.dataset.noteOpen);return;}
   const title=e.target.closest('[data-note-title]');if(title){clearTimeout(noteClickTimer); if(e.detail<2)noteClickTimer=setTimeout(()=>openNote(title.dataset.noteTitle),280);return;}
   const reveal=e.target.closest('[data-reveal]');if(reveal){secretAction(reveal.dataset.reveal,false);return;}
@@ -278,7 +265,7 @@ document.addEventListener('change',e=>{
   if(e.target.matches('[data-task-check]')){const checkbox=e.target;const task=data.tasks.find(t=>t.id===e.target.dataset.taskCheck);e.target.disabled=true;e.target.closest('.task-row').classList.toggle('is-finished',e.target.checked);patchTask(task,{status:e.target.checked?'finished':'not finished'}).finally(()=>{checkbox.disabled=false;});}
   if(e.target.matches('[data-sub-check]')){const checkbox=e.target;const task=data.tasks.find(t=>t.id===e.target.dataset.parent);e.target.disabled=true;e.target.closest('.subtask-row').classList.toggle('is-finished',e.target.checked);patchTask(task,{subtasks:task.subtasks.map(s=>s.id===e.target.dataset.subCheck?{...s,done:e.target.checked}:s)}).finally(()=>{checkbox.disabled=false;});}
 });
-for(const id of ['projectFilter','assigneeFilter','statusFilter']) document.getElementById(id).onchange=()=>{if(id==='projectFilter'&&scope!=='all'&&$('#projectFilter').value!==scope){const chosen=$('#projectFilter').value;chooseProject('all');$('#projectFilter').value=chosen;filters.projectFilter.sync();}renderTasks();};
+for(const id of ['projectFilter','assigneeFilter','statusFilter']) document.getElementById(id).onchange=renderTasks;
 
 async function moveTask(id, beforeId, subId) {
   if(subId){const task=data.tasks.find(t=>t.id===id);const subtasks=task.subtasks.filter(s=>s.id!==subId);const moving=task.subtasks.find(s=>s.id===subId);let index=beforeId?subtasks.findIndex(s=>s.id===beforeId):subtasks.length;if(index<0)index=subtasks.length;subtasks.splice(index,0,moving);await patchTask(task,{subtasks});}
@@ -317,22 +304,22 @@ async function openNote(id, push = true) {
     if(generation!==routeGeneration)return;
     $('#dashboard').hidden=true;$('#notePage').hidden=false;$('#app').classList.add('editing-note');
     noteController=await mountNoteEditor($('#notePage'),id,{name:TT.me,onBack:closeNote,onRename:()=>refresh()});
-    if(push)history.pushState({},'',`/p/patz/notes/${id}?view=${scope}`);
+    if(push)history.pushState({},'',`/p/patz/notes/${id}`);
   }catch(e){showError(e);$('#dashboard').hidden=false;$('#notePage').hidden=true;$('#app').classList.remove('editing-note');}
 }
 async function closeNote(push = true) {
   try{if(noteController){await noteController.destroy();noteController=null;}}catch(e){showError(e);return;}
   ++routeGeneration;$('#dashboard').hidden=false;$('#notePage').hidden=true;$('#app').classList.remove('editing-note');
-  if(push)history.pushState({},'',`/p/patz/dashboard?view=${scope}`);
+  if(push)history.pushState({},'','/p/patz/dashboard');
   await refresh(true);
 }
-window.addEventListener('popstate',async()=>{const match=location.pathname.match(/\/notes\/([^/]+)$/);if(match)await openNote(match[1],false);else{await closeNote(false);chooseProject(new URLSearchParams(location.search).get('view')||'patz',false);}});
+window.addEventListener('popstate',async()=>{const match=location.pathname.match(/\/notes\/([^/]+)$/);if(match)await openNote(match[1],false);else await closeNote(false);});
 
 async function boot(){
   const project=location.pathname.match(/^\/p\/([^/]+)/)?.[1];
   if(project!=='patz'){location.replace(`/legacy${location.pathname}${location.search}`);return;}
   try{await TT.api('GET','/api/auth?project=patz');}catch{location.replace('/');return;}
-  chooseProject(scope,false);await refresh(true);
+  await refresh(true);
   const match=location.pathname.match(/\/notes\/([^/]+)$/);if(match)await openNote(match[1],false);
   setInterval(()=>{if(!document.hidden&&!dialog.open&&!$('#notes .rename-input'))refresh();},3000);
 }

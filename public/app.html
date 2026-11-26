@@ -11,11 +11,11 @@
   <div id="app" class="dashboard-app" aria-busy="true">
     <header class="masthead">
       <h1>PATZ<br>DASHBOARD</h1>
-      <nav class="project-nav" aria-label="프로젝트">
-        <button data-project="patz" class="active" aria-pressed="true">PATZ</button>
-        <button data-project="room42" aria-pressed="false">room42</button>
-        <button data-project="mandudang" aria-pressed="false">mandudang</button>
-        <button data-project="all" aria-pressed="false">all</button>
+      <nav class="shortcut-nav" aria-label="관련 링크 바로가기">
+        <a href="https://patz-admin.vercel.app/" target="_blank" rel="noopener noreferrer">파츠 어드민</a>
+        <a href="https://app.patz.kr/" target="_blank" rel="noopener noreferrer">파츠 고객 웹</a>
+        <a href="https://shop.patz.kr/" target="_blank" rel="noopener noreferrer">파츠 샵 앱</a>
+        <a href="https://patz.kr/" target="_blank" rel="noopener noreferrer">파츠 웹사이트</a>
       </nav>
     </header>
     <main class="dashboard-grid" id="dashboard">
@@ -33,7 +33,7 @@
       <section class="panel rnr-panel" aria-labelledby="rnrHeading">
         <div class="section-heading rnr-heading"><h2 id="rnrHeading">RnR</h2>
           <div class="filter-chips">
-            <select id="projectFilter" aria-label="작업 프로젝트 필터"><option value="all">all</option><option value="patz" selected>PATZ</option><option value="room42">room42</option><option value="mandudang">mandudang</option></select>
+            <select id="projectFilter" aria-label="작업 프로젝트 필터"><option value="all" selected>all</option><option value="patz">PATZ</option><option value="room42">room42</option><option value="mandudang">mandudang</option></select>
             <select id="assigneeFilter" aria-label="담당자 필터"><option value="all">담당자 all</option><option>은우</option><option>민우</option><option>채은</option><option>undefined</option></select>
             <select id="statusFilter" aria-label="상태 필터"><option value="not finished">not finished</option><option value="finished">finished</option><option value="all" selected>상태 all</option></select>
           </div><button class="add-button" data-add="tasks" aria-label="작업 추가">+</button>
